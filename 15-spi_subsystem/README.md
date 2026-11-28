@@ -1,8 +1,5 @@
 # SPI subsystem
 
-# Phát triển driver thiết bị SPI trên Linux
-
-
 ## I. Tổng quan giao tiếp SPI
 
 
@@ -102,7 +99,7 @@ static int ili9341_probe(struct spi_device *spi)
 | `bits_per_word` | Kích thước word riêng; 0 dùng mặc định |
 | `cs_change` | Yêu cầu hành vi CS đặc biệt sau transfer |
 | `delay_usecs` | Khoảng chờ sau transfer trong API Linux 5.4 |
-#### struct spi_message
+#### 3.4. struct spi_message
 ##### Các trường quan trọng
 | Trường | Vai trò |
 | --- | --- |
@@ -114,8 +111,8 @@ static int ili9341_probe(struct spi_device *spi)
 | `context` | Con trỏ ngữ cảnh truyền cho callback |
 
 ## III. Khai báo thiết bị bằng Device Tree
-### 3.1. Cấu hình SPI controller 
-#### Cấu hình spi pin control
+### 1. Cấu hình SPI controller 
+#### 1.1. Cấu hình spi pin control
 | Pin | Cấu hình |
 |:----|:---------|
 | SCLK | OUTPUT |
@@ -135,7 +132,7 @@ static int ili9341_probe(struct spi_device *spi)
     };
 };
 ```
-#### Cấu hình SPI controller
+#### 1.2. Cấu hình SPI controller
 ``` dts
 &spi0 {
     status = "okay";
@@ -148,7 +145,7 @@ static int ili9341_probe(struct spi_device *spi)
     /*...*/
 };
 ```
-### 3.2. Khai báo node SPI device
+### 2. Khai báo node SPI device
 - SPI device node được khai báo trong spi controller
 - Mỗi device node trên cùng một spi bus khác nhau chủ yếu ở reg , compatible. Ngoài ra còn có các tham số cấu hình và tài nguyên ngoại vi   
   - reg (Chip Select index): Phân biệt các thiết bị nằm trên cùng một bus SPI. Mỗi thiết bị trên bus phải có một số reg riêng ứng với đường CS (0, 1, 2...) mà nó dùng.
@@ -170,14 +167,14 @@ static int ili9341_probe(struct spi_device *spi)
     /*...*/
 };
 ```
-### 3.3. SPI device tree property
-#### cs-gpios
+### 3. SPI device tree property
+#### 3.1. cs-gpios
 - Khai báo chân GPIO đóng vai trò làm tín hiệu Chip Select (CS) thay vì dùng (hoặc kết hợp với) chân CS cứng của controller SPI.
 ```
 cs-gpios =  <&gpio1 16 GPIO_ACTIVE_LOW>,
             <&gpio1 17 GPIO_ACTIVE_LOW>;
 ```
-#### spi-cpol & spi-cpha
+#### 3.2. spi-cpol & spi-cpha
 - Hai thuộc tính boolean (chỉ cần có mặt là bật) điều khiển cực tính xung clock (CPOL) và pha lấy mẫu dữ liệu (CPHA), quyết định SPI Mode 0–3:
 
 |MODE| Nội dung |
@@ -186,20 +183,20 @@ cs-gpios =  <&gpio1 16 GPIO_ACTIVE_LOW>,
 |Mode 1 (CPOL=0, CPHA=1)| chỉ thêm spi-cpha|
 |Mode 2 (CPOL=1, CPHA=0)| chỉ thêm spi-cpol|
 |Mode 3 (CPOL=1, CPHA=1)| thêm cả spi-cpol và spi-cpha|
-#### spi-cs-high
+#### 3.3. spi-cs-high
 - Thuộc tính boolean: đảo mức tích cực của tín hiệu CS thành active-high (kéo lên mức 1 để chọn thiết bị, mặc định là active-low 0).
 - Dùng khi thiết bị ngoại vi hoặc mạch đệm/level-shifter yêu cầu CS ở mức cao khi giao tiếp.
-#### spi-lsb-first
+#### 3.4. spi-lsb-first
 - Thuộc tính boolean: truyền/nhận bit theo thứ tự LSB trước (Least Significant Bit first) thay vì mặc định MSB trước (Most Significant Bit first).
-#### spi-3wire
+#### 3.5. spi-3wire
 - Thuộc tính boolean: cấu hình chế độ SPI 3 dây (3-wire SPI / half-duplex trên một chân dữ liệu chung), trong đó đường dữ liệu dùng chung cho cả truyền và nhận thay vì tách riêng MOSI và MISO.
-#### spi-max-frequency
+#### 3.6. spi-max-frequency
 - Thuộc tính bắt buộc trên đa số node thiết bị SPI: khai báo tần số xung clock tối đa (đơn vị Hz) mà thiết bị hỗ trợ trên bus này.
 
 ``` dts
 spi-max-frequency = <4000000>; /* Tối đa 4 MHz */
 ```
-#### Interrupt
+#### 3.7. Interrupt
 - Trên BeagleBone Black (BBB) dùng SoC TI AM335x khái niệm ngắt trên SPI gồm hai lớp tách biệt nhau: 
   - `ngắt của bộ điều khiển SPI (McSPI controller IRQ)`: RX FIFO có dữ liệu nhận được, TX FIFO trống, Kết thúc phiên truyền/nhận
   - `ngắt từ thiết bị ngoại vi gắn trên bus SPI (spi->irq)`: Thông qua một đường ngắt ngoài 
@@ -257,39 +254,91 @@ static inline void *spi_get_drvdata(const struct spi_device *spi);
 int spi_setup(struct spi_device *spi);
 ```
 #### 1.4. API truyền nhận dữ liệu
-##### `spi_write()`: ghi đồng bộ
+##### `spi_write()`
 ``` C
 static inline int spi_write(struct spi_device *spi, const void *buf, size_t len);
 ```
-##### `spi_read()`: đọc đồng bộ
+- **Chức năng**: Gửi tuần tự `len` byte từ `buf` ra chân MOSI
+- **Ngữ cảnh**: Chỉ gọi ở process context
+- **Trả về**":  
+  - Trả về 0 nếu truyền thành công
+  - Mã lỗi âm (-EINVAL, -EIO, -ETIMEDOUT...) nếu thất bại.
+<!-- - **Note**:  -->
+
+##### `spi_read()`
 ``` C
 static inline int spi_read(struct spi_device *spi, void *buf, size_t len);
 ```
-##### `spi_write_then_read()`: ghi trước, đọc sau
+- **Chức năng**: Đọc `len` byte từ chân MISO vào vùng nhớ `buf`. Do SPI luôn cần xung SCLK do controller phát ra để dịch bit, SPI core/controller sẽ tự sinh xung clock tương ứng khi thực hiện giao dịch này. Nội bộ cũng gọi spi_sync().
+- **Ngữ cảnh**: Chỉ gọi ở process context
+- **Trả về**":  
+  - Trả về 0 nếu truyền thành công
+  - Mã lỗi âm nếu lỗi.
+<!-- - **Note**:  -->
+
+##### `spi_write_then_read()`
 ``` C
 int spi_write_then_read(struct spi_device *spi, const void *txbuf, unsigned n_tx, void *rxbuf, unsigned n_rx);
 ```
-##### `spi_sync()`: truyền một message đồng bộ
+- **Chức năng**: Thực hiện ghi n_tx byte từ txbuf rồi đọc n_rx byte vào rxbuf trong cùng một lần truyền nhận.
+- **Ngữ cảnh**: Chỉ gọi ở process context
+- **Trả về**":  
+  - Trả về 0 nếu truyền thành công
+  - Mã lỗi âm nếu lỗi.
+<!-- - **Note**:  -->
+##### `spi_sync()`
 ``` C
 int spi_sync(struct spi_device *spi, struct spi_message *message);
 ```
-##### `spi_async()`: truyền một message bất đồng bộ
+- **Chức năng**: Gửi trọn vẹn một `struct spi_message` (chứa một hoặc nhiều struct spi_transfer nối đuôi trong danh sách message->transfers) tới spi_controller và chặn/ngủ (sleep) cho tới khi toàn bộ message hoàn tất.
+- **Ngữ cảnh**: chỉ gọi ở process context; tuyệt đối không gọi trong hard IRQ handler, spinlock, tasklet hoặc softirq
+- **Trả về**":  
+  - Trả về 0 nếu truyền thành công
+  - Mã lỗi âm nếu lỗi.
+<!-- - **Note**:  -->
+##### `spi_async()`
 ``` C
 int spi_async(struct spi_device *spi, struct spi_message *message);
 ```
+- **Chức năng**: Đưa `struct spi_message` vào hàng đợi xử lý của spi_controller và trả về ngay lập tức, không chờ giao dịch hoàn tất. Khi giao dịch xong (hoặc lỗi), callback message->complete(message->context) được gọi.
+- **Ngữ cảnh**: An toàn trong atomic context
+- **Trả về**":  
+  - Trả về 0 nếu truyền thành công
+  - Mã lỗi âm nếu lỗi.
 #### 1.5. APIs hỗ trợ xây dựng message
-| API | Công việc |
-| --- | --- |
-| `spi_message_init(&message)` | Khởi tạo message và danh sách transfer |
-| `spi_message_add_tail(&xfer, &message)` | Nối transfer vào cuối danh sách |
-| `spi_sync_transfer(spi, xfers, n)` | Tạo message từ mảng `n` transfer và truyền đồng bộ |
-| `spi_max_transfer_size(spi)` | Lấy giới hạn kích thước một transfer |
-| `spi_max_message_size(spi)` | Lấy giới hạn tổng kích thước một message |
+##### spi_message_init()
+``` C
+static inline void spi_message_init(struct spi_message *m);
+```
+- Khởi tạo danh sách rỗng m->transfers (INIT_LIST_HEAD(&m->transfers)) và đặt các trường điều khiển/trạng thái mặc định của struct spi_message. 
+- `Note`: Phải gọi trước khi gọi spi_message_add_tail() hoặc gửi message qua spi_sync() / spi_async().
 
-`spi_message_add_tail()` chỉ nối descriptor vào danh sách; không sao chép buffer và không bắt đầu truyền.
+##### spi_message_add_tail
+``` C
+static inline void spi_message_add_tail(struct spi_transfer *t, struct spi_message *m);
+```
+- Nối phần tử t vào cuối danh sách m->transfers (list_add_tail(&t->transfer_list, &m->transfers)). 
+- `Note`: Hàm chỉ liên kết descriptor vào danh sách; không sao chép dữ liệu buffer và không khởi chạy giao dịch. Biến t phải tồn tại hợp lệ cho tới khi message truyền xong.
 
-Các giới hạn kích thước cần được xem xét khi chia buffer pixel thành nhiều chunk.
-### 2. SPI protocol driver
+##### spi_sync_transfer
+``` C
+static inline int spi_sync_transfer(struct spi_device *spi, struct spi_transfer *xfers, unsigned int num_xfers);
+```
+- Hàm tiện ích đồng bộ giúp rút gọn code khi đã có sẵn mảng spi_transfer: nội bộ tự khai báo/khởi tạo struct spi_message, thêm lần lượt num_xfers phần tử của xfers vào message, và gọi spi_sync(spi, &msg).
+- `Note`: Hàm ccó thể sleep (chỉ gọi ở process context).
+##### spi_max_transfer_size
+``` C
+size_t spi_max_transfer_size(struct spi_device *spi);
+```
+- Truy vấn giới hạn độ dài tối đa của một transfer dựa trên khả năng của spi_controller / DMA và thiết bị.
+- Khi truyền buffer lớn (như buffer pixel màn hình LCD), dùng giá trị này để chia nhỏ từng spi_transfer cho an toàn
+##### spi_max_message_size
+``` C
+size_t spi_max_message_size(struct spi_device *spi);
+```
+- Trả về giới hạn tổng số byte tối đa của một spi_message hoàn chỉnh trên controller/thiết bị này, giúp kiểm soát tổng khối lượng dữ liệu trong một phiên giao dịch khi ghép nhiều transfer hoặc chia chunk.
+
+<!-- ### 2. SPI protocol driver
 #### 2.1. Cấu trúc driver
-#### 2.2. Đăng ký và xử lý interrupt
+#### 2.2. Đăng ký và xử lý interrupt -->
 
