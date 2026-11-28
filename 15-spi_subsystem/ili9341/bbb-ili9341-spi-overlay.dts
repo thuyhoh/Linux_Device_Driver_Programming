@@ -1,0 +1,58 @@
+/dts-v1/;
+/plugin/;
+
+#include <dt-bindings/pinctrl/am33xx.h>
+#include <dt-bindings/gpio/gpio.h>
+
+/ {
+	compatible = "ti,beaglebone", "ti,beaglebone-black";
+/*
+	fragment@0{
+		target = <&ocp>;
+		__overlay__ {
+
+		};
+	};
+*/
+	fragment@0 {
+		target = <&am33xx_pinmux>;
+		__overlay__ {
+			ili9341_spi0_pins: ili9341-spi0-pins {
+				pinctrl-single,pins = <
+					AM33XX_PADCONF(AM335X_PIN_SPI0_SCLK, PIN_INPUT_PULLUP, MUX_MODE0) /* P9_22: spi0_sclk, MUX mode 0, input enabled */	
+					AM33XX_PADCONF(AM335X_PIN_SPI0_D0, PIN_INPUT_PULLUP, MUX_MODE0) /* P9_21: spi0_d0 (MISO), MUX mode 0, input enabled */
+					AM33XX_PADCONF(AM335X_PIN_SPI0_D1, PIN_OUTPUT_PULLUP, MUX_MODE0) /* P9_18: spi0_d1 (MOSI), MUX mode 0 */		
+					AM33XX_PADCONF(AM335X_PIN_SPI0_CS0, PIN_OUTPUT_PULLUP, MUX_MODE0) /* P9_17: spi0_cs0, MUX mode 0 */
+				>;
+			};
+
+			ili9341_ctrl_pins: ili9341-ctrl-pins {
+				pinctrl-single,pins = <
+					/* P9_15: DC -> GPIO mode 7 */
+					AM33XX_PADCONF(AM335X_PIN_GPMC_A0, PIN_OUTPUT_PULLDOWN, MUX_MODE7)
+					/* P9_12: RST -> GPIO mode 7 */
+					AM33XX_PADCONF(AM335X_PIN_GPMC_BEN1, PIN_OUTPUT_PULLUP, MUX_MODE7)
+				>;
+			};
+		};
+	};
+
+	fragment@1 {
+		target = <&spi0>;
+		__overlay__ {
+			status = "okay";
+			pinctrl-names = "default";
+			pinctrl-0 = <&ili9341_spi0_pins>, <&ili9341_ctrl_pins>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+			ili9341@0 {
+				compatible = "thuy,ili9341";
+				reg = <0>;
+				spi-max-frequency = <8000000>;
+				
+				dc-gpios = <&gpio1 16 GPIO_ACTIVE_HIGH>;
+				reset-gpios = <&gpio1 28 GPIO_ACTIVE_LOW>;
+			};
+		};
+	};
+};
