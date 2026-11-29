@@ -11,27 +11,11 @@
 #include <linux/spi/spi.h>
 
 #include "ili9341.h"
+#include "ili9341_sysfs.h"
 
 
 
-static void spidev_printinfo(struct spi_device *spi)
-{
-	u32 cpol = !!(spi->mode & SPI_CPOL);
-	u32 cpha = !!(spi->mode & SPI_CPHA);
-	u32 mode = (cpol << 1) | cpha;
-
-	/* chip_select and cs_gpiod are scalar fields in Linux 5.4. */
-	dev_info(&spi->dev, "modalias=%s, controller=%s\n",
-		 spi->modalias, dev_name(&spi->controller->dev));
-	dev_info(&spi->dev,
-		 "CS=%u, max_speed=%u Hz, bits_per_word=%u, mode=%u\n",
-		 spi->chip_select, spi->max_speed_hz,
-		 spi->bits_per_word, mode);
-	dev_info(&spi->dev, "chip select: %s, irq=%d\n",
-		 spi->cs_gpiod ? "GPIO" : "native/default", spi->irq);
-}
-
-static int spidev_probe(struct spi_device *spi)
+static int ili9341_probe(struct spi_device *spi)
 {
 	struct ili9341_priv *priv;
 	int ret;
@@ -42,6 +26,7 @@ static int spidev_probe(struct spi_device *spi)
 
 	priv->spi = spi;
 	spi_set_drvdata(spi, priv);
+	mutex_init(&priv->io_lock);
 
 	/* Select mode 0 while preserving other Device Tree mode flags. */
 	spi->mode &= ~(SPI_CPOL | SPI_CPHA);
@@ -52,9 +37,6 @@ static int spidev_probe(struct spi_device *spi)
 		dev_err(&spi->dev, "spi_setup failed: %d\n", ret);
 		return ret;
 	}
-
-	/* Print the settings actually selected above. */
-	spidev_printinfo(spi);
 
 	priv->dc = devm_gpiod_get(&spi->dev, "dc", GPIOD_OUT_LOW);
 	if (IS_ERR(priv->dc)) {
@@ -80,20 +62,37 @@ static int spidev_probe(struct spi_device *spi)
 		return ret;
 	}
 
-	ret = ili9341_fill_red(priv);
+	// ret = ili9341_sysfs_init(priv);
+	// if (ret) {
+	// 	dev_err(&spi->dev, "failed to create sysfs entries: %d\n", ret);
+	// 	return ret;
+	// }
+	dev_info(&spi->dev, "Test\n");
+	ili9341_fill_color_rgb565(priv, 0xF800); /* Red */
+	msleep(500);
+	ili9341_fill_color_rgb565(priv, 0x07E0); /* Green */
+	msleep(500);
+	ili9341_fill_color_rgb565(priv, 0x001F); /* Blue */
+	msleep(500);
+	ili9341_fill_color_rgb565(priv, 0xFFFF); /* White */
+
+	priv->bg_color = 0xFFFF; /* White */
+
+	ret = ili9341_sysfs_init(priv);
 	if (ret) {
-		dev_err(&spi->dev, "failed to send red test frame: %d\n", ret);
+		dev_err(&spi->dev, "failed to create sysfs entries: %d\n", ret);
 		return ret;
 	}
 
-	dev_info(&spi->dev, "sent %zu bytes of RGB565 test data\n",
-		 (size_t)ILI9341_WIDTH * ILI9341_HEIGHT * 2);
+	ili9341_draw_string_font(priv, 10, 20, "HELLO BBB", &font_7x10, 0x0000, priv->bg_color);
 	return 0;
 }
 
 /* Linux 5.4 SPI remove() returns int. */
-static int spidev_remove(struct spi_device *spi)
+static int ili9341_remove(struct spi_device *spi)
 {
+	struct ili9341_priv *priv = spi_get_drvdata(spi);
+	ili9341_sysfs_exit(priv);
 	dev_info(&spi->dev, "unbound from SPI device\n");
 	return 0;
 }
@@ -111,16 +110,16 @@ static const struct spi_device_id ili9341_spi_ids[] = {
 };
 MODULE_DEVICE_TABLE(spi, ili9341_spi_ids);
 
-static struct spi_driver spidev_spi_driver = {
+static struct spi_driver ili9341_spi_driver = {
 	.driver = {
 		.name = "spidev_dummy",
 		.of_match_table = spidev_of_match,
 	},
-	.probe = spidev_probe,
-	.remove = spidev_remove,
+	.probe = ili9341_probe,
+	.remove = ili9341_remove,
 	.id_table = ili9341_spi_ids,
 };
-module_spi_driver(spidev_spi_driver);
+module_spi_driver(ili9341_spi_driver);
 
 MODULE_LICENSE("GPL");
 MODULE_AUTHOR("Thuy");
