@@ -7,6 +7,8 @@
 #include <linux/gpio/consumer.h>
 #include <linux/spi/spi.h>
 #include <linux/delay.h>
+#include <linux/miscdevice.h>
+
 #include "fonts.h"
 
 #define ILI9341_WIDTH       240
@@ -34,6 +36,8 @@ struct ili9341_priv {
 
 	u16 bg_color;         
 	u16 ch_color;
+
+	struct miscdevice mdev;
 
     struct fb_info *info;
 	u8 *vmem;               /* Buffer ảo cho Linux Framebuffer (Little-Endian) */

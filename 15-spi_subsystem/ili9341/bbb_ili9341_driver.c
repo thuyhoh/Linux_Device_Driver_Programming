@@ -12,7 +12,7 @@
 
 #include "ili9341.h"
 #include "ili9341_sysfs.h"
-
+#include "ili9341_chrdev.h"
 
 
 static int ili9341_probe(struct spi_device *spi)
@@ -62,11 +62,6 @@ static int ili9341_probe(struct spi_device *spi)
 		return ret;
 	}
 
-	// ret = ili9341_sysfs_init(priv);
-	// if (ret) {
-	// 	dev_err(&spi->dev, "failed to create sysfs entries: %d\n", ret);
-	// 	return ret;
-	// }
 	dev_info(&spi->dev, "Test\n");
 	ili9341_fill_color_rgb565(priv, 0xF800); /* Red */
 	msleep(500);
@@ -84,6 +79,13 @@ static int ili9341_probe(struct spi_device *spi)
 		return ret;
 	}
 
+	ret = ili9341_chrdev_init(priv);
+	if (ret) {
+		dev_err(&spi->dev, "failed to register misc device: %d\n", ret);
+		ili9341_sysfs_exit(priv);
+		return ret;
+	}
+
 	ili9341_draw_string_font(priv, 10, 20, "HELLO BBB", &font_7x10, 0x0000, priv->bg_color);
 	return 0;
 }
@@ -93,6 +95,7 @@ static int ili9341_remove(struct spi_device *spi)
 {
 	struct ili9341_priv *priv = spi_get_drvdata(spi);
 	ili9341_sysfs_exit(priv);
+	ili9341_chrdev_exit(priv);
 	dev_info(&spi->dev, "unbound from SPI device\n");
 	return 0;
 }
